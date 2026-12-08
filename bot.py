@@ -1,0 +1,188 @@
+import aiohttp
+from discord.ext import commands, tasks
+import discord
+
+import os
+import dotenv
+import datetime
+from zoneinfo import ZoneInfo
+
+from typing import Optional
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlmodel import Field, SQLModel, select
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from models.channels import Channels
+
+dotenv.load_dotenv()
+
+DATABASE_URL = "sqlite+aiosqlite:///./database.db"
+
+engine = create_async_engine(DATABASE_URL, echo=False)
+AsyncSessionLocal = async_sessionmaker(
+    bind=engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
+)
+
+intents = discord.Intents.none()
+intents.guilds = True
+
+JST = ZoneInfo("Asia/Tokyo")
+MIDNIGHT_JST = datetime.time(hour=0, minute=0, tzinfo=JST)
+
+bot = commands.Bot(command_prefix="!", intents=intents, help_command=None)
+
+@tasks.loop(time=MIDNIGHT_JST)
+async def notify_loop():
+    now = datetime.datetime.now(JST)
+
+    next_year = now.year + 1
+    new_year = datetime.datetime(next_year, 1, 1, 0, 0, 0, tzinfo=JST)
+
+    remaining_days = (new_year.date() - now.date()).days
+
+    async with AsyncSessionLocal() as session:
+        stmt_all = select(Channels)
+        result_all = await session.exec(stmt_all)
+        channels = result_all.all()
+
+        async with aiohttp.ClientSession() as session:
+            for channel in channels:
+                try:
+                    webhook = discord.Webhook.from_url(channel.webhook_url, session=session)
+                    if now.month == 1 and now.day == 1:
+                        await webhook.send(
+                            embed=discord.Embed(
+                                title="🎉 あけましておめでとうございます！",
+                                description=f"{now.year}年になりました！",
+                                color=discord.Color.pink()
+                            )
+                        )
+                    else:
+                        await webhook.send(
+                            embed=discord.Embed(
+                                title="📅 日付が変わりました！",
+                                description=f"{next_year}年まであと **{remaining_days}日** です。",
+                                color=discord.Color.blue()
+                            )
+                        )
+                except Exception as e:
+                    print(f"通知に失敗しました: {e}")
+                    continue
+
+    print("通知が完了しました。")
+
+@notify_loop.before_loop
+async def before_notify_task():
+    await bot.wait_until_ready()
+
+@bot.tree.command(name="enable", description="このチャンネルに通知するようにします。")
+@discord.app_commands.default_permissions(manage_channels=True, manage_webhooks=True)
+@discord.app_commands.describe(channel="通知するチャンネルを指定することもできます。")
+async def enable_channel(interaction: discord.Interaction, channel: discord.TextChannel = None):
+    await interaction.response.defer()
+
+    if not channel:
+        channel = interaction.channel
+
+    async with AsyncSession(engine) as session:
+        stmt_one = select(Channels).where(Channels.guild_id == str(interaction.guild_id))
+        result_one = await session.exec(stmt_one)
+        check = result_one.first()
+
+        if check:
+            await interaction.followup.send(content="このサーバーではすでに通知が有効です。")
+            return
+
+        webhook = await channel.create_webhook(name="あけおめ通知", avatar=await interaction.client.user.display_avatar.read())
+
+        data = Channels(
+            guild_id=str(interaction.guild_id),
+            channel_id=str(channel.id),
+            webhook_url=webhook.url
+        )
+
+        session.add(data)
+        await session.commit()
+
+        await interaction.followup.send(content=f"✅ {channel.mention} に通知するようにしました。\n一日一回午前0時に通知されます。")
+
+@bot.tree.command(name="disable", description="通知を無効にします。")
+@discord.app_commands.default_permissions(manage_channels=True, manage_webhooks=True)
+async def disable_channel(interaction: discord.Interaction):
+    await interaction.response.defer()
+
+    async with AsyncSession(engine) as session:
+
+        result = await session.exec(select(Channels).where(Channels.guild_id == str(interaction.guild_id)))
+        data = result.first()
+        if not data:
+            return False
+
+        await session.delete(data)
+        await session.commit()
+
+        await interaction.followup.send("✅ 通知を無効にしました。")
+
+@bot.tree.command(name="test", description="通知をテストします。")
+@discord.app_commands.default_permissions(manage_channels=True, manage_webhooks=True)
+async def test_channel(interaction: discord.Interaction):
+    await interaction.response.defer()
+
+    now = datetime.datetime.now(JST)
+
+    next_year = now.year + 1
+    new_year = datetime.datetime(next_year, 1, 1, 0, 0, 0, tzinfo=JST)
+
+    remaining_days = (new_year.date() - now.date()).days
+
+    async with AsyncSession(engine) as session:
+        stmt_one = select(Channels).where(Channels.guild_id == str(interaction.guild_id))
+        result_one = await session.exec(stmt_one)
+        check = result_one.first()
+
+        if not check:
+            await interaction.followup.send(content="このサーバーでは通知が無効です。")
+            return
+
+        async with aiohttp.ClientSession() as session:
+            try:
+                webhook = discord.Webhook.from_url(check.webhook_url, session=session)
+                if now.month == 1 and now.day == 1:
+                    await webhook.send(
+                        embed=discord.Embed(
+                            title="🎉 あけましておめでとうございます！",
+                            description=f"{now.year}年になりました！",
+                            color=discord.Color.pink()
+                        ).set_footer(text="Test Version")
+                    )
+                else:
+                    await webhook.send(
+                        embed=discord.Embed(
+                            title="📅 日付が変わりました！",
+                            description=f"{next_year}年まであと **{remaining_days}日** です。",
+                            color=discord.Color.blue()
+                        ).set_footer(text="Test Version")
+                    )
+
+                await interaction.followup.send(
+                    "✅ テストに成功しました！"
+                )
+            except Exception as e:
+                await interaction.followup.send(embed=discord.Embed(title="通知に失敗しました。", description=f"エラーコード↓\n```{e}```", color=discord.Color.red()))
+
+@bot.event
+async def setup_hook():
+    async with engine.begin() as conn:
+        await conn.run_sync(SQLModel.metadata.create_all)
+
+    notify_loop.start()
+
+    # await bot.tree.sync()
+
+@bot.event
+async def on_ready():
+    print("Ready.")
+
+bot.run(os.environ.get("DISCORD_TOKEN"))
