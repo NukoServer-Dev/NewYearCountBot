@@ -39,6 +39,8 @@ bot = commands.Bot(
 
 @tasks.loop(time=MIDNIGHT_JST)
 async def notify_loop():
+    await bot.change_presence(activity=discord.CustomActivity(name="/enable"))
+
     now = datetime.datetime.now(JST)
 
     next_year = now.year + 1
