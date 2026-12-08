@@ -29,6 +29,7 @@ AsyncSessionLocal = async_sessionmaker(
 
 intents = discord.Intents.none()
 intents.guilds = True
+intents.guild_messages = True
 
 JST = ZoneInfo("Asia/Tokyo")
 MIDNIGHT_JST = datetime.time(hour=0, minute=0, tzinfo=JST)
