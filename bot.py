@@ -213,7 +213,7 @@ async def setup_hook():
 
     notify_loop.start()
 
-    # await bot.tree.sync()
+    await bot.tree.sync()
 
 @bot.event
 async def on_ready():
