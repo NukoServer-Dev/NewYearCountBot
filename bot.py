@@ -1,3 +1,5 @@
+import asyncio
+
 import aiohttp
 from discord.ext import commands, tasks
 import discord
@@ -31,7 +33,9 @@ intents.guilds = True
 JST = ZoneInfo("Asia/Tokyo")
 MIDNIGHT_JST = datetime.time(hour=0, minute=0, tzinfo=JST)
 
-bot = commands.Bot(command_prefix="!", intents=intents, help_command=None)
+bot = commands.Bot(
+    command_prefix=commands.when_mentioned_or("!"), intents=intents, help_command=None
+)
 
 @tasks.loop(time=MIDNIGHT_JST)
 async def notify_loop():
@@ -76,6 +80,34 @@ async def notify_loop():
 @notify_loop.before_loop
 async def before_notify_task():
     await bot.wait_until_ready()
+
+@bot.command(name="test")
+@commands.is_owner()
+async def owner_test(ctx: commands.Context):
+    asyncio.create_task(notify_loop())
+    await ctx.reply("テストを開始しました。")
+
+@bot.tree.command(name="help", description="Botの使い方を表示します。")
+@discord.app_commands.default_permissions(manage_channels=True, manage_webhooks=True)
+async def help_command(interaction: discord.Interaction):
+    await interaction.response.defer(ephemeral=True)
+
+    container = discord.ui.Container(accent_color=discord.Color.green())
+
+    container.add_item(discord.ui.TextDisplay("## 🤖Botの使い方"))
+    container.add_item(discord.ui.Separator())
+    
+    container.add_item(discord.ui.TextDisplay("""### 📢通知を設定
+- `/enable` 通知するチャンネルを設定できます。
+- `/disable` 無効化できます。
+"""))
+
+    container.add_item(discord.ui.Separator())
+
+    container.add_item(discord.ui.TextDisplay("""### 🛠️便利なコマンド
+- `/help` Botの使い方を表示します。
+- `/test` 通知をテストします。
+"""))
 
 @bot.tree.command(name="enable", description="このチャンネルに通知するようにします。")
 @discord.app_commands.default_permissions(manage_channels=True, manage_webhooks=True)
