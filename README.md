@@ -1,0 +1,2 @@
+# NewYearCountBot
+新年までの日付をカウントするDiscordBot
