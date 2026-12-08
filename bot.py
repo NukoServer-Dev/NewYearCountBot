@@ -111,6 +111,11 @@ async def help_command(interaction: discord.Interaction):
 - `/test` 通知をテストします。
 """))
 
+    view = discord.ui.LayoutView()
+    view.add_item(container)
+
+    await interaction.followup.send(view=view)
+
 @bot.tree.command(name="enable", description="このチャンネルに通知するようにします。")
 @discord.app_commands.default_permissions(manage_channels=True, manage_webhooks=True)
 @discord.app_commands.describe(channel="通知するチャンネルを指定することもできます。")
