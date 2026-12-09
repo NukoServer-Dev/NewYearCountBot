@@ -235,25 +235,42 @@ async def test_channel(interaction: discord.Interaction):
             await interaction.followup.send(content="このサーバーでは通知が無効です。")
             return
 
-        async with aiohttp.ClientSession() as session:
+        async with aiohttp.ClientSession() as client_session:
             try:
-                webhook = discord.Webhook.from_url(check.webhook_url, session=session)
+                mention_role_result_one = await session.exec(select(MentionRoles).where(MentionRoles.guild_id == str(interaction.guild_id)))
+                mention_role = mention_role_result_one.first()
+
+                webhook = discord.Webhook.from_url(check.webhook_url, session=client_session)
                 if now.month == 1 and now.day == 1:
-                    await webhook.send(
-                        embed=discord.Embed(
-                            title="🎉 あけましておめでとうございます！",
-                            description=f"{now.year}年になりました！",
-                            color=discord.Color.pink()
-                        ).set_footer(text="Test Version")
+                    embed = discord.Embed(
+                        title="🎉 あけましておめでとうございます！",
+                        description=f"{now.year}年になりました！",
+                        color=discord.Color.pink()
                     )
+                    if not mention_role:
+                        await webhook.send(
+                            embed=embed
+                        )
+                    else:
+                        await webhook.send(
+                            embed=embed,
+                            content=f"<@&{mention_role.role_id}>"
+                        )
                 else:
-                    await webhook.send(
-                        embed=discord.Embed(
-                            title="📅 日付が変わりました！",
-                            description=f"{next_year}年まであと **{remaining_days}日** です。",
-                            color=discord.Color.blue()
-                        ).set_footer(text="Test Version")
+                    embed = discord.Embed(
+                        title="📅 日付が変わりました！",
+                        description=f"{next_year}年まであと **{remaining_days}日** です。",
+                        color=discord.Color.blue()
                     )
+                    if not mention_role:
+                        await webhook.send(
+                            embed=embed
+                        )
+                    else:
+                        await webhook.send(
+                            embed=embed,
+                            content=f"<@&{mention_role.role_id}>"
+                        )
 
                 await interaction.followup.send(
                     "✅ テストに成功しました！"
