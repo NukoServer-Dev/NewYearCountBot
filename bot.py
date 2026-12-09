@@ -38,10 +38,12 @@ bot = commands.Bot(
     command_prefix=commands.when_mentioned_or("!"), intents=intents, help_command=None
 )
 
-@tasks.loop(time=MIDNIGHT_JST)
-async def notify_loop():
+@tasks.loop(minutes=5)
+async def change_status_loop():
     await bot.change_presence(activity=discord.CustomActivity(name="/enable"))
 
+@tasks.loop(time=MIDNIGHT_JST)
+async def notify_loop():
     now = datetime.datetime.now(JST)
 
     next_year = now.year + 1
@@ -129,6 +131,15 @@ async def help_command(interaction: discord.Interaction):
 - `/help` Botの使い方を表示します。
 - `/test` 通知をテストします。
 """))
+
+    container.add_item(discord.ui.Separator())
+
+    container.add_item(
+        discord.ui.ActionRow(
+            discord.ui.Button(label="ドキュメント", url="https://wiki.nuko-server.xyz/services/discordbot/%E3%81%82%E3%81%91%E3%81%8A%E3%82%81bot"),
+            discord.ui.Button(label="招待する", url="https://canary.discord.com/oauth2/authorize?client_id=1579750626919841794")
+        )
+    )
 
     view = discord.ui.LayoutView()
     view.add_item(container)
@@ -290,5 +301,11 @@ async def setup_hook():
 @bot.event
 async def on_ready():
     print(f"Ready: {bot.user.name}")
+
+    ready_channel = bot.get_channel(1575470427034357811)
+    if ready_channel:
+        await ready_channel.send(
+            embed=discord.Embed(title="あけおめBotが起動しました！", description=f"サーバー数: {len(bot.guilds)}鯖")
+        )
 
 bot.run(os.environ.get("DISCORD_TOKEN"))
