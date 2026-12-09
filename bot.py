@@ -9,12 +9,12 @@ import dotenv
 import datetime
 from zoneinfo import ZoneInfo
 
-from typing import Optional
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel import Field, SQLModel, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from models.channels import Channels
+from models.mention_roles import MentionRoles
 
 dotenv.load_dotenv()
 
@@ -54,26 +54,43 @@ async def notify_loop():
         result_all = await session.exec(stmt_all)
         channels = result_all.all()
 
-        async with aiohttp.ClientSession() as session:
+        async with aiohttp.ClientSession() as client_session:
             for channel in channels:
+                mention_role_result_one = await session.exec(select(MentionRoles).where(MentionRoles.guild_id == str(channel.guild_id)))
+                mention_role = mention_role_result_one.first()
+                
                 try:
-                    webhook = discord.Webhook.from_url(channel.webhook_url, session=session)
+                    webhook = discord.Webhook.from_url(channel.webhook_url, session=client_session)
                     if now.month == 1 and now.day == 1:
-                        await webhook.send(
-                            embed=discord.Embed(
-                                title="🎉 あけましておめでとうございます！",
-                                description=f"{now.year}年になりました！",
-                                color=discord.Color.pink()
-                            )
+                        embed = discord.Embed(
+                            title="🎉 あけましておめでとうございます！",
+                            description=f"{now.year}年になりました！",
+                            color=discord.Color.pink()
                         )
+                        if not mention_role:
+                            await webhook.send(
+                                embed=embed
+                            )
+                        else:
+                            await webhook.send(
+                                embed=embed,
+                                content=f"<@&{mention_role.role_id}>"
+                            )
                     else:
-                        await webhook.send(
-                            embed=discord.Embed(
-                                title="📅 日付が変わりました！",
-                                description=f"{next_year}年まであと **{remaining_days}日** です。",
-                                color=discord.Color.blue()
-                            )
+                        embed = discord.Embed(
+                            title="📅 日付が変わりました！",
+                            description=f"{next_year}年まであと **{remaining_days}日** です。",
+                            color=discord.Color.blue()
                         )
+                        if not mention_role:
+                            await webhook.send(
+                                embed=embed
+                            )
+                        else:
+                            await webhook.send(
+                                embed=embed,
+                                content=f"<@&{mention_role.role_id}>"
+                            )
                 except Exception as e:
                     print(f"通知に失敗しました: {e}")
                     continue
@@ -103,6 +120,7 @@ async def help_command(interaction: discord.Interaction):
     container.add_item(discord.ui.TextDisplay("""### 📢通知を設定
 - `/enable` 通知するチャンネルを設定できます。
 - `/disable` 無効化できます。
+- `/role` 通知時にメンションするロールを指定できます。
 """))
 
     container.add_item(discord.ui.Separator())
@@ -165,6 +183,37 @@ async def disable_channel(interaction: discord.Interaction):
 
         await interaction.followup.send("✅ 通知を無効にしました。")
 
+@bot.tree.command(name="role", description="通知する際にメンションするロールを設定します")
+@discord.app_commands.default_permissions(manage_roles=True, mention_everyone=True)
+@discord.app_commands.describe(role="ロールを指定しない場合、メンションしなくなります。")
+async def role_mention(interaction: discord.Interaction, role: discord.Role = None):
+    await interaction.response.defer()
+
+    async with AsyncSession(engine) as session:
+        stmt_one = select(MentionRoles).where(MentionRoles.guild_id == str(interaction.guild_id))
+        result_one = await session.exec(stmt_one)
+        check = result_one.first()
+
+        if role:
+            if check:
+                await interaction.followup.send(content="すでに通知ロールが指定されています。")
+                return
+
+            data = MentionRoles(
+                guild_id=str(interaction.guild_id),
+                role_id=str(role.id)
+            )
+
+            session.add(data)
+            await session.commit()
+
+            await interaction.followup.send(content=f"✅ {role.mention} にメンションするようにしました。", allowed_mentions=discord.AllowedMentions.none())
+        else:
+            await session.delete(check)
+            await session.commit()
+
+            await interaction.followup.send(content="✅️ ロールをメンションしないようにしました。")
+
 @bot.tree.command(name="test", description="通知をテストします。")
 @discord.app_commands.default_permissions(manage_channels=True, manage_webhooks=True)
 async def test_channel(interaction: discord.Interaction):
@@ -223,6 +272,6 @@ async def setup_hook():
 
 @bot.event
 async def on_ready():
-    print("Ready.")
+    print(f"Ready: {bot.user.name}")
 
 bot.run(os.environ.get("DISCORD_TOKEN"))
