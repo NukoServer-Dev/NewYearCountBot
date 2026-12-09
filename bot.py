@@ -42,6 +42,10 @@ bot = commands.Bot(
 async def change_status_loop():
     await bot.change_presence(activity=discord.CustomActivity(name="/enable"))
 
+@change_status_loop.before_loop
+async def before_change_status_task():
+    await bot.wait_until_ready()
+
 @tasks.loop(time=MIDNIGHT_JST)
 async def notify_loop():
     now = datetime.datetime.now(JST)
@@ -301,6 +305,7 @@ async def setup_hook():
         await conn.run_sync(SQLModel.metadata.create_all)
 
     notify_loop.start()
+    change_status_loop.start()
 
     await bot.tree.sync()
 
