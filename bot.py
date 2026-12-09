@@ -103,6 +103,12 @@ async def notify_loop():
 async def before_notify_task():
     await bot.wait_until_ready()
 
+@bot.command(name="echo")
+@commands.is_owner()
+async def owner_echo(ctx: commands.Context, *, content: str):
+    await ctx.send(content)
+    await ctx.message.add_reaction("✅️")
+
 @bot.command(name="test")
 @commands.is_owner()
 async def owner_test(ctx: commands.Context):
@@ -305,7 +311,7 @@ async def on_ready():
     ready_channel = bot.get_channel(1575470427034357811)
     if ready_channel:
         await ready_channel.send(
-            embed=discord.Embed(title="あけおめBotが起動しました！", description=f"サーバー数: {len(bot.guilds)}鯖")
+            embed=discord.Embed(title="あけおめBotが起動しました！", description=f"サーバー数: {len(bot.guilds)}鯖", color=discord.Color.blue())
         )
 
 bot.run(os.environ.get("DISCORD_TOKEN"))
