@@ -34,6 +34,8 @@ intents.guild_messages = True
 JST = ZoneInfo("Asia/Tokyo")
 MIDNIGHT_JST = datetime.time(hour=0, minute=0, tzinfo=JST)
 
+READY_CHANNEL_ID = 1575470427034357811
+
 bot = commands.Bot(
     command_prefix=commands.when_mentioned_or("!"), intents=intents, help_command=None
 )
@@ -119,6 +121,14 @@ async def owner_test(ctx: commands.Context):
     asyncio.create_task(notify_loop())
     await ctx.reply("テストを開始しました。")
 
+@bot.command(name="status")
+async def status(ctx: commands.Context):
+    await ctx.reply(embed=discord.Embed(
+        title=f"{bot.user.name}のステータス",
+        description=f"""サーバー数: {len(bot.guilds)}鯖
+起動時の通知チャンネルID: {READY_CHANNEL_ID}""", color=discord.Color.blue()
+    ))
+
 @bot.tree.command(name="help", description="Botの使い方を表示します。")
 @discord.app_commands.default_permissions(manage_channels=True, manage_webhooks=True)
 async def help_command(interaction: discord.Interaction):
@@ -137,9 +147,11 @@ async def help_command(interaction: discord.Interaction):
 
     container.add_item(discord.ui.Separator())
 
-    container.add_item(discord.ui.TextDisplay("""### 🛠️便利なコマンド
+    container.add_item(discord.ui.TextDisplay(f"""### 🛠️便利なコマンド
 - `/help` Botの使い方を表示します。
 - `/test` 通知をテストします。
+- `@Bot status` Botのステータスを表示します。
+> `@Bot`は`{interaction.guild.me.mention}`が入ります。
 """))
 
     container.add_item(discord.ui.Separator())
@@ -313,7 +325,7 @@ async def setup_hook():
 async def on_ready():
     print(f"Ready: {bot.user.name}")
 
-    ready_channel = bot.get_channel(1575470427034357811)
+    ready_channel = bot.get_channel(READY_CHANNEL_ID)
     if ready_channel:
         await ready_channel.send(
             embed=discord.Embed(title="あけおめBotが起動しました！", description=f"サーバー数: {len(bot.guilds)}鯖", color=discord.Color.blue())
