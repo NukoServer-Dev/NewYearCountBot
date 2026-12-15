@@ -31,6 +31,8 @@ class NewYearCountBot(commands.Bot):
     async def setup_hook(self) -> None:
         await init_db()
 
+        await self.load_extension("jishaku")
+
         for ext in ("cogs.notify", "cogs.settings", "cogs.admin"):
             await self.load_extension(ext)
 
