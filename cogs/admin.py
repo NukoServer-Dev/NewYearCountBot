@@ -29,13 +29,11 @@ class AdminCog(commands.Cog):
 
     @commands.command(name="status")
     async def status(self, ctx: commands.Context):
-        ready_channel_id = getattr(self.bot, "ready_channel_id", None)
         await ctx.reply(
             embed=discord.Embed(
                 title=f"{self.bot.user.name}のステータス",  # type: ignore[union-attr]
                 description=(
-                    f"サーバー数: {len(self.bot.guilds)}鯖\n"
-                    f"起動時の通知チャンネルID: {ready_channel_id}"
+                    f"サーバー数: {len(self.bot.guilds)}鯖"
                 ),
                 color=discord.Color.blue(),
             )
