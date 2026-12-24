@@ -19,6 +19,12 @@ def build_countdown_message(now: datetime.datetime) -> tuple[discord.Embed, str 
     new_year = datetime.datetime(next_year, 1, 1, 0, 0, 0, tzinfo=JST)
     remaining_days = (new_year.date() - now.date()).days
 
+    year_start = datetime.datetime(now.year, 1, 1, 0, 0, 0, tzinfo=JST)
+    year_end = new_year
+    total_seconds = (year_end - year_start).total_seconds()
+    remaining_seconds = max(0.0, (year_end - now).total_seconds())
+    remaining_pct = (remaining_seconds / total_seconds) * 100
+
     if now.month == 1 and now.day == 1:
         embed = discord.Embed(
             title="🎉 あけましておめでとうございます！",
@@ -28,7 +34,10 @@ def build_countdown_message(now: datetime.datetime) -> tuple[discord.Embed, str 
     else:
         embed = discord.Embed(
             title="📅 日付が変わりました！",
-            description=f"{next_year}年まであと **{remaining_days}日** です。",
+            description=(
+                f"{next_year}年まであと **{remaining_days}日** です。\n"
+                f"（今年の残り: **{remaining_pct:.1f}%**）"
+            ),
             color=discord.Color.blue(),
         )
     return embed, None
