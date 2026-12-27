@@ -80,7 +80,7 @@ class NotifyCog(commands.Cog):
 
     @tasks.loop(minutes=5)
     async def change_status_loop(self):
-        await self.bot.change_presence(activity=discord.CustomActivity(name="/enable"))
+        await self.bot.change_presence(activity=discord.CustomActivity(name=f"/enable | {len(self.bot.guilds)}鯖"))
 
     @change_status_loop.before_loop
     async def before_change_status_task(self):
